@@ -82,6 +82,13 @@ sudo port install "${dependencies[@]}"
 ```
 
 #### Windows
+For this fork, the simplest way to get the full x64 installer is the
+[Windows release](https://github.com/eren-erdny/Apollo/releases/latest).
+The [Windows workflow](https://github.com/eren-erdny/Apollo/actions/workflows/windows.yml)
+builds an artifact on `ci/windows-installer` and publishes a release on `master`.
+Each release includes a SHA-256 file. This unsigned fork uses the existing Apollo
+service and configuration directory. Back up your configuration before upgrading.
+
 First you need to install [MSYS2](https://www.msys2.org), then startup "MSYS2 UCRT64" and execute the following
 commands.
 
@@ -135,6 +142,12 @@ mkdir build
 ```
 
 ### Build
+
+For a complete Windows installer, first open PowerShell in the cloned repository
+with 7-Zip on PATH and run `./packaging/windows/prepare-sudovda.ps1`. This extracts
+the two missing driver binaries from the verified upstream Apollo v0.4.6 package.
+The installer installs the SudoVDA driver and its certificate. The exact CMake
+options and packaging checks are in [windows.yml](../.github/workflows/windows.yml).
 
 ```bash
 cmake -B build -G Ninja -S .

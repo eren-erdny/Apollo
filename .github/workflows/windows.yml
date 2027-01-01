@@ -141,7 +141,7 @@ jobs:
           }
           Pop-Location
           $hash = (Get-FileHash "dist/$file").Hash.ToLowerInvariant()
-          "$hash  $file" | Set-Content "dist/$file.sha256" -Encoding ascii
+          "$hash  $file`n" | Set-Content "dist/$file.sha256" -Encoding ascii -NoNewline
 
       - uses: actions/upload-artifact@v4
         with:
