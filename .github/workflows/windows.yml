@@ -122,7 +122,7 @@ jobs:
         run: |
           $file = 'Apollo-Windows-x64.exe'
           New-Item -ItemType Directory dist | Out-Null
-          Copy-Item cmake-build-windows/Apollo.exe "dist/$file"
+          Copy-Item cmake-build-windows/cpack_artifacts/Apollo.exe "dist/$file"
           7z x "dist/$file" -oinspect -y
           if ($LASTEXITCODE) { throw 'NSIS extraction failed' }
           foreach ($part in @('sunshine.exe', 'tools/sunshinesvc.exe', 'assets/web/index.html',
