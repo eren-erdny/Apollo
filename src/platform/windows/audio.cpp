@@ -139,7 +139,7 @@ namespace {
         create_waveformat(sample_format_e::f32, channel_count, channel_mask),
         create_waveformat(sample_format_e::s32, channel_count, channel_mask),
       };
-    } else if (channel_count == 6) {
+    } else if constexpr (channel_count == 6) {
       auto channel_mask1 = waveformat_mask_surround51_with_backspeakers;
       auto channel_mask2 = waveformat_mask_surround51_with_sidespeakers;
       return {
@@ -154,7 +154,8 @@ namespace {
         create_waveformat(sample_format_e::s16, channel_count, channel_mask1),
         create_waveformat(sample_format_e::s16, channel_count, channel_mask2),
       };
-    } else if (channel_count == 8) {
+    } else {
+      static_assert(channel_count == 8, "Virtual audio requires 2, 6 or 8 channels");
       auto channel_mask = waveformat_mask_surround71;
       return {
         create_waveformat(sample_format_e::f32, channel_count, channel_mask),
@@ -746,12 +747,12 @@ namespace platf::audio {
       // [virtual-(format name)]device_id
       std::string current = sink;
       auto prefix = "virtual-"sv;
-      if (current.find(prefix) == 0) {
+      if (current.starts_with(prefix)) {
         current = current.substr(prefix.size(), current.size() - prefix.size());
 
         for (const auto &format : formats) {
           auto &name = format.name;
-          if (current.find(name) == 0) {
+          if (current.starts_with(name)) {
             auto device_id = from_utf8(current.substr(name.size(), current.size() - name.size()));
             return std::make_pair(device_id, std::reference_wrapper(format));
           }

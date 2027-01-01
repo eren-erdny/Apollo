@@ -115,7 +115,8 @@ LONG changeDisplaySettings2(const wchar_t* deviceName, int width, int height, in
 						) {
 						auto* sourceMode = &modeArray[j].sourceMode;
 
-						wprintf(L"[SUDOVDA] Current mode found: [%dx%dx%d]\n", sourceMode->width, sourceMode->height, targetInfo->refreshRate);
+						wprintf(L"[SUDOVDA] Current mode found: [%ux%u @ %u/%u Hz]\n", sourceMode->width, sourceMode->height,
+							targetInfo->refreshRate.Numerator, targetInfo->refreshRate.Denominator);
 
 						pCurrentElement = new (struct positionwidthheight);
 
@@ -226,7 +227,8 @@ LONG changeDisplaySettings2(const wchar_t* deviceName, int width, int height, in
 				) {
 					auto* sourceMode = &modeArray[j].sourceMode;
 
-					wprintf(L"[SUDOVDA] Current mode found: [%dx%dx%d]\n", sourceMode->width, sourceMode->height, targetInfo->refreshRate);
+					wprintf(L"[SUDOVDA] Current mode found: [%ux%u @ %u/%u Hz]\n", sourceMode->width, sourceMode->height,
+						targetInfo->refreshRate.Numerator, targetInfo->refreshRate.Denominator);
 
 					sourceMode->width = width;
 					sourceMode->height = height;
@@ -281,7 +283,7 @@ LONG changeDisplaySettings(const wchar_t* deviceName, int width, int height, int
 			altRefreshRate -= 1;
 		}
 
-		wprintf(L"[SUDOVDA] Applying baseline display mode [%dx%dx%d] for %ls.\n", width, height, targetRefreshRate, deviceName);
+		wprintf(L"[SUDOVDA] Applying baseline display mode [%dx%dx%lu] for %ls.\n", width, height, targetRefreshRate, deviceName);
 
 		devMode.dmPelsWidth = width;
 		devMode.dmPelsHeight = height;
@@ -291,7 +293,7 @@ LONG changeDisplaySettings(const wchar_t* deviceName, int width, int height, int
 		auto res = ChangeDisplaySettingsExW(deviceName, &devMode, NULL, CDS_UPDATEREGISTRY, NULL);
 
 		if (res != ERROR_SUCCESS) {
-			wprintf(L"[SUDOVDA] Failed to apply baseline display mode, trying alt mode: [%dx%dx%d].\n", width, height, altRefreshRate);
+			wprintf(L"[SUDOVDA] Failed to apply baseline display mode, trying alt mode: [%dx%dx%lu].\n", width, height, altRefreshRate);
 			devMode.dmDisplayFrequency = altRefreshRate;
 			res = ChangeDisplaySettingsExW(deviceName, &devMode, NULL, CDS_UPDATEREGISTRY, NULL);
 			if (res != ERROR_SUCCESS) {
