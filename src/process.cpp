@@ -27,6 +27,7 @@
 #include "config.h"
 #include "crypto.h"
 #include "display_device.h"
+#include "display_scaling.h"
 #include "file_handler.h"
 #include "logging.h"
 #include "platform/common.h"
@@ -190,25 +191,17 @@ namespace proc {
     _launch_session = launch_session;
     allow_client_commands = app.allow_client_commands;
 
-    uint32_t client_width = launch_session->width ? launch_session->width : 1920;
-    uint32_t client_height = launch_session->height ? launch_session->height : 1080;
-
-    uint32_t render_width = client_width;
-    uint32_t render_height = client_height;
+    int render_width = launch_session->width > 0 ? launch_session->width : 1920;
+    int render_height = launch_session->height > 0 ? launch_session->height : 1080;
 
     int scale_factor = launch_session->scale_factor;
     if (_app.scale_factor != 100) {
       scale_factor = _app.scale_factor;
     }
 
-    if (scale_factor != 100) {
-      render_width *= ((float)scale_factor / 100);
-      render_height *= ((float)scale_factor / 100);
-
-      // Chop the last bit to ensure the scaled resolution is even numbered
-      // Most odd resolutions won't work well
-      render_width &= ~1;
-      render_height &= ~1;
+    if (!scale_display(render_width, render_height, scale_factor)) {
+      BOOST_LOG(warning) << "Ignoring invalid display scale " << scale_factor << "% for " << render_width << 'x' << render_height;
+      scale_factor = 100;
     }
 
     launch_session->width = render_width;
