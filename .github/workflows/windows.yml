@@ -58,6 +58,7 @@ jobs:
             git
             mingw-w64-ucrt-x86_64-toolchain
             mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ccache
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-cppwinrt
             mingw-w64-ucrt-x86_64-curl-winssl
@@ -69,14 +70,21 @@ jobs:
             mingw-w64-ucrt-x86_64-opus
             mingw-w64-ucrt-x86_64-nlohmann_json
 
-      - name: Test display scaling
+      - name: Test display scaling and host certificates
         shell: msys2 {0}
         run: |
           set -euo pipefail
           gtest=third-party/googletest/googletest
           g++ -std=c++23 -I. -I"$gtest" -I"$gtest/include" tests/unit/test_display_scaling.cpp \
-            "$gtest/src/gtest_main.cc" "$gtest/src/gtest-all.cc" -o display-tests.exe
-          ./display-tests.exe
+            tests/unit/test_host_certificate.cpp src/crypto.cpp \
+            "$gtest/src/gtest_main.cc" "$gtest/src/gtest-all.cc" -lcrypto -o host-tests.exe
+          ./host-tests.exe
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: windows-ucrt64-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: windows-ucrt64-
 
       - name: Configure Apollo
         shell: msys2 {0}
@@ -84,11 +92,23 @@ jobs:
           set -euo pipefail
           cmake -S . -B cmake-build-windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBOOST_LOCALE_ENABLE_ICONV=OFF -DBOOST_LOCALE_ENABLE_ICU=OFF
 
       - name: Build server and web interface
         shell: msys2 {0}
-        run: cmake --build cmake-build-windows --parallel 4
+        id: compile
+        env:
+          CCACHE_DIR: ${{ github.workspace }}\.ccache
+          CCACHE_MAXSIZE: 512M
+          CCACHE_COMPILERCHECK: content
+        run: cmake --build cmake-build-windows --parallel 4 -- -k 0
+
+      - uses: actions/cache/save@v4
+        if: always() && steps.compile.outcome != 'skipped'
+        with:
+          path: .ccache
+          key: windows-ucrt64-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Create NSIS installer
         shell: msys2 {0}
