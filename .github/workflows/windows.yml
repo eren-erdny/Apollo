@@ -30,9 +30,16 @@ jobs:
         shell: bash
         run: |
           git submodule update --init --depth 1 --jobs 4 -- \
-            third-party/{build-deps,googletest,libdisplaydevice,moonlight-common-c,nanors} \
+            third-party/{googletest,libdisplaydevice,moonlight-common-c,nanors} \
             third-party/{nv-codec-headers,nvapi-open-source-sdk,Simple-Web-Server,tray,ViGEmClient}
           git -C third-party/moonlight-common-c submodule update --init --depth 1 -- enet
+          # Download just the pinned Windows FFmpeg binaries.
+          deps=third-party/build-deps
+          rev=$(git rev-parse "HEAD:$deps")
+          git clone --no-checkout --depth 1 --filter=blob:none "$(git config -f .gitmodules submodule.$deps.url)" "$deps"
+          git -C "$deps" sparse-checkout set dist/Windows-AMD64
+          git -C "$deps" fetch --filter=blob:none --depth 1 origin "$rev"
+          git -C "$deps" checkout --detach "$rev"
 
       - name: Verify and extract SudoVDA
         shell: pwsh
@@ -76,7 +83,8 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S . -B cmake-build-windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF \
+            -DBOOST_LOCALE_ENABLE_ICONV=OFF -DBOOST_LOCALE_ENABLE_ICU=OFF
 
       - name: Build server and web interface
         shell: msys2 {0}
