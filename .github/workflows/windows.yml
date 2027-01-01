@@ -1,0 +1,140 @@
+name: Apollo Windows x64
+
+on:
+  push:
+    branches: [master, ci/windows-installer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apollo-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      BRANCH: ${{ github.ref_name }}
+      BUILD_VERSION: 0.4.6-fork.${{ github.run_number }}.${{ github.run_attempt }}
+      COMMIT: ${{ github.sha }}
+      CLONE_URL: ${{ github.server_url }}/${{ github.repository }}.git
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Fetch pinned Windows dependencies
+        shell: bash
+        run: |
+          git submodule update --init --depth 1 --jobs 4 -- \
+            third-party/{build-deps,googletest,libdisplaydevice,moonlight-common-c,nanors} \
+            third-party/{nv-codec-headers,nvapi-open-source-sdk,Simple-Web-Server,tray,ViGEmClient}
+          git -C third-party/moonlight-common-c submodule update --init --depth 1 -- enet
+
+      - name: Verify and extract SudoVDA
+        shell: pwsh
+        run: ./packaging/windows/prepare-sudovda.ps1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-MinHook
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-nsis
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-nlohmann_json
+
+      - name: Test display scaling
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          gtest=third-party/googletest/googletest
+          g++ -std=c++23 -I. -I"$gtest" -I"$gtest/include" tests/unit/test_display_scaling.cpp \
+            "$gtest/src/gtest_main.cc" "$gtest/src/gtest-all.cc" -o display-tests.exe
+          ./display-tests.exe
+
+      - name: Configure Apollo
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          cmake -S . -B cmake-build-windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF
+
+      - name: Build server and web interface
+        shell: msys2 {0}
+        run: cmake --build cmake-build-windows --parallel 4
+
+      - name: Create NSIS installer
+        shell: msys2 {0}
+        run: |
+          cd cmake-build-windows
+          cpack -G NSIS --config CPackConfig.cmake
+
+      - name: Inspect installer and generate SHA-256
+        shell: pwsh
+        run: |
+          $file = 'Apollo-Windows-x64.exe'
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item cmake-build-windows/Apollo.exe "dist/$file"
+          7z x "dist/$file" -oinspect -y
+          if ($LASTEXITCODE) { throw 'NSIS extraction failed' }
+          foreach ($part in @('sunshine.exe', 'tools/sunshinesvc.exe', 'assets/web/index.html',
+            'scripts/install-service.bat', 'zlib1.dll', 'drivers/sudovda/SudoVDA.inf',
+            'drivers/sudovda/SudoVDA.dll', 'drivers/sudovda/nefconc.exe')) {
+            if (!(Test-Path "inspect/$part" -PathType Leaf) -or !(Get-Item "inspect/$part").Length) {
+              throw "Missing or empty file in installer: $part"
+            }
+          }
+          $hash = (Get-FileHash "dist/$file").Hash.ToLowerInvariant()
+          "$hash  $file" | Set-Content "dist/$file.sha256" -Encoding ascii
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Apollo-Windows-x64
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.repository == 'eren-erdny/Apollo' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Apollo-Windows-x64
+      - name: Publish verified Windows installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum --check Apollo-Windows-x64.exe.sha256
+          if [[ "$(gh api "repos/$GH_REPO/commits/master" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "A newer master commit exists. Skipping publication."
+            exit 0
+          fi
+          version="0.4.6-fork.$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          gh release create "windows-$version" --target "$GITHUB_SHA" --latest \
+            --title "Apollo for Windows x64 · $version" \
+            --notes "Unofficial unsigned x64 build from $GITHUB_SHA. Uses the same service and configuration as Apollo. Back up your configuration before upgrading. Includes SudoVDA from upstream Apollo v0.4.6. SHA-256: $(cut -d' ' -f1 Apollo-Windows-x64.exe.sha256)" \
+            Apollo-Windows-x64.exe Apollo-Windows-x64.exe.sha256
