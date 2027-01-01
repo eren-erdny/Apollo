@@ -382,10 +382,18 @@ namespace crypto {
   std::string_view signature(const x509_t &x) {
     const ASN1_BIT_STRING *asn1 = nullptr;
     X509_get0_signature(&asn1, nullptr, x.get());
-    if (!asn1 || ASN1_STRING_length(asn1) <= 0) {
+    if (!asn1) {
       return {};
     }
-    return {reinterpret_cast<const char *>(ASN1_STRING_get0_data(asn1)), static_cast<std::size_t>(ASN1_STRING_length(asn1))};
+#if OPENSSL_VERSION_NUMBER >= 0x40100000L
+    const auto length = ASN1_STRING_get_length(asn1);
+#else
+    const auto length = ASN1_STRING_length(asn1);
+#endif
+    if (length <= 0) {
+      return {};
+    }
+    return {reinterpret_cast<const char *>(ASN1_STRING_get0_data(asn1)), static_cast<std::size_t>(length)};
   }
 
   std::string rand(std::size_t bytes) {

@@ -10,8 +10,10 @@ TEST(HostCertificate, GeneratedPemRoundTripsWithMatchingIdentity) {
   EXPECT_EQ(X509_check_private_key(cert.get(), key.get()), 1);
   EXPECT_EQ(X509_verify(cert.get(), key.get()), 1);
   EXPECT_EQ(X509_NAME_cmp(X509_get_subject_name(cert.get()), X509_get_issuer_name(cert.get())), 0);
-  char name[64] {};
-  ASSERT_GT(X509_NAME_get_text_by_NID(X509_get_subject_name(cert.get()), NID_commonName, name, sizeof(name)), 0);
-  EXPECT_STREQ(name, "Apollo test host");
+  util::safe_ptr<X509_NAME, X509_NAME_free> expected {X509_NAME_new()};
+  ASSERT_NE(expected.get(), nullptr);
+  const unsigned char common_name[] = "Apollo test host";
+  ASSERT_EQ(X509_NAME_add_entry_by_txt(expected.get(), "CN", MBSTRING_ASC, common_name, -1, -1, 0), 1);
+  EXPECT_EQ(X509_NAME_cmp(X509_get_subject_name(cert.get()), expected.get()), 0);
   EXPECT_FALSE(crypto::signature(cert).empty());
 }
