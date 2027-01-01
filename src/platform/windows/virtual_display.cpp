@@ -683,7 +683,7 @@ std::wstring createVirtualDisplay(
 	}
 
 	wprintf(L"[SUDOVDA] Virtual display added successfully: %ls\n", deviceName);
-	printf("[SUDOVDA] Configuration: W: %d, H: %d, FPS: %d\n", width, height, fps);
+	printf("[SUDOVDA] Configuration: W: %u, H: %u, FPS: %u\n", width, height, fps);
 
 	return std::wstring(deviceName);
 }
@@ -861,6 +861,9 @@ std::vector < struct coordinates > moveToBeConnected(std::vector < struct coordi
 		}
 	}
 
+	if (iShortestXIndex < 0) {
+		return {sNoMove};
+	}
 	if (iShortestX <= 1) {
 		// X move is not required
 	} else {
@@ -897,6 +900,9 @@ std::vector < struct coordinates > moveToBeConnected(std::vector < struct coordi
 		}
 	}
 
+	if (iShortestYIndex < 0) {
+		return {sNoMove};
+	}
 	if (iShortestY <= 1) {
 		// Y move is not required
 	} else {

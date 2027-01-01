@@ -308,7 +308,7 @@ namespace platf::dxgi {
     // Copy from GPU to CPU
     device_ctx->CopyResource(texture.get(), src.get());
 
-    if (!pull_free_image_cb(img_out)) {
+    if (!pull_free_image_cb(img_out) || !img_out) {
       return capture_e::interrupted;
     }
     auto img = (img_t *) img_out.get();
@@ -333,9 +333,7 @@ namespace platf::dxgi {
     device_ctx->Unmap(texture.get(), 0);
     img_info.pData = nullptr;
 
-    if (img) {
-      img->frame_timestamp = frame_timestamp;
-    }
+    img->frame_timestamp = frame_timestamp;
 
     return capture_e::ok;
   }
