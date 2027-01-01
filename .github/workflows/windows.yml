@@ -57,7 +57,7 @@ jobs:
             mingw-w64-ucrt-x86_64-MinHook
             mingw-w64-ucrt-x86_64-miniupnpc
             mingw-w64-ucrt-x86_64-nsis
-            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-libvpl
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-opus
             mingw-w64-ucrt-x86_64-nlohmann_json
@@ -103,6 +103,14 @@ jobs:
               throw "Missing or empty file in installer: $part"
             }
           }
+          Push-Location inspect
+          $output = & .\sunshine.exe --version 2>&1
+          if ($LASTEXITCODE -ne 0) { throw "Apollo startup failed ($LASTEXITCODE): $output" }
+          $output
+          if (!(($output -join ' ').Contains($env:BUILD_VERSION))) {
+            throw 'The packaged server did not report the expected version'
+          }
+          Pop-Location
           $hash = (Get-FileHash "dist/$file").Hash.ToLowerInvariant()
           "$hash  $file" | Set-Content "dist/$file.sha256" -Encoding ascii
 
